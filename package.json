@@ -19,6 +19,7 @@
     "@supabase/supabase-js": "^2.100.1",
     "@types/nodemailer": "^8.0.2",
     "@types/three": "^0.183.1",
+    "@vercel/analytics": "^2.0.1",
     "@web3modal/ethers": "^5.1.11",
     "clsx": "^2.1.1",
     "ethers": "^6.15.0",

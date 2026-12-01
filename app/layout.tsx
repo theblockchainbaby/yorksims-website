@@ -10,6 +10,7 @@ import {
   personSchema,
 } from "./components/JsonLd";
 import { SITE, pageMetadata } from "./lib/seo";
+import { Analytics } from "@vercel/analytics/next";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -94,6 +95,7 @@ export default function RootLayout({
         <AuthProvider>
           <SmoothScroll>{children}</SmoothScroll>
         </AuthProvider>
+        <Analytics />
       </body>
     </html>
   );
