@@ -15,6 +15,7 @@ const LABELS: Record<string, string> = {
   "bfm-launch": "Built For More launch list signup",
   "bfm-award": "Built For More Award application",
   "fio-list": "Figure It Out coming soon list",
+  "newsletter": "Newsletter signup",
 };
 
 export async function notifyLead(
@@ -37,7 +38,7 @@ export async function notifyLead(
     ...Object.entries(metadata).map(([k, v]) => `${k}: ${String(v ?? "").slice(0, 2000)}`),
     "",
     duplicate ? "This email has submitted this form before." : "",
-    saved ? "Also saved to Supabase > leads table." : "NOT saved to Supabase (database unreachable). This email is the only record.",
+    saved ? "Also saved to the signup database (Neon > yorksims > leads)." : "NOT saved to the database (unreachable). This email is the only record.",
   ];
 
   try {

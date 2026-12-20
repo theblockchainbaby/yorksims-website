@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSupabase } from "../../lib/supabase-server";
+import { getSql } from "../../lib/db";
 import { notifyLead } from "../../lib/notify-lead";
 
 /**
@@ -7,13 +7,12 @@ import { notifyLead } from "../../lib/notify-lead";
  *
  * Accepts POST { email, source, toolSlug?, metadata? }
  *
- * Writes to the public.leads table in Supabase. RLS on the table denies
- * anonymous access, so this route must run with SUPABASE_SERVICE_ROLE_KEY
- * set in the environment. The anon key is used as a development fallback
- * but will be blocked by RLS if the table policies are applied correctly.
+ * Writes to the leads table in Postgres (Neon, DATABASE_URL) and emails York
+ * a notice. `source: "newsletter"` rows are the monthly email list.
  *
- * Duplicate submissions (same email + source) hit a unique index and return
- * a friendly 200 with `duplicate: true` rather than a 500.
+ * Duplicate submissions (same email + source) return a friendly 200 with
+ * `duplicate: true` rather than an error. Signing up again also clears an
+ * earlier unsubscribe, so a reader who comes back is back on the list.
  */
 
 interface LeadPayload {
@@ -63,27 +62,26 @@ export async function POST(request: Request) {
     );
   }
 
-  const supabase = getServerSupabase();
-  const { error } = await supabase.from("leads").insert({
-    email: payload.email.toLowerCase().trim(),
-    source: payload.source,
-    tool_slug: payload.toolSlug ?? null,
-    metadata: payload.metadata ?? {},
-    ip_address: getClientIp(request),
-    user_agent: request.headers.get("user-agent") ?? null,
-  });
-
-  if (error) {
-    // Unique violation on (lower(email), source) — treat as success so users
-    // don't see an error for submitting the same email twice.
-    if (error.code === "23505") {
-      await notifyLead(payload.email, payload.source, payload.metadata, true);
-      return NextResponse.json({ ok: true, duplicate: true });
-    }
-
+  let duplicate = false;
+  try {
+    const rows = (await getSql().query(
+      `insert into leads (email, source, tool_slug, metadata, ip_address, user_agent)
+       values ($1, $2, $3, $4::jsonb, $5, $6)
+       on conflict (lower(email), source) do update set unsubscribed_at = null
+       returning (xmax = 0) as inserted`,
+      [
+        payload.email.toLowerCase().trim(),
+        payload.source,
+        payload.toolSlug ?? null,
+        JSON.stringify(payload.metadata ?? {}),
+        getClientIp(request),
+        request.headers.get("user-agent") ?? null,
+      ]
+    )) as { inserted: boolean }[];
+    duplicate = rows[0]?.inserted === false;
+  } catch (err) {
     console.error("[leads] insert failed", {
-      code: error.code,
-      message: error.message,
+      message: err instanceof Error ? err.message : String(err),
       source: payload.source,
     });
 
@@ -97,6 +95,11 @@ export async function POST(request: Request) {
       { ok: false, error: "Could not save lead" },
       { status: 500 }
     );
+  }
+
+  if (duplicate) {
+    await notifyLead(payload.email, payload.source, payload.metadata, true);
+    return NextResponse.json({ ok: true, duplicate: true });
   }
 
   await notifyLead(payload.email, payload.source, payload.metadata);

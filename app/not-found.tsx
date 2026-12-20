@@ -23,6 +23,7 @@ export default function NotFound() {
           <nav className="mast-nav" aria-label="Main">
             <a href="/books">Books</a>
             <a href="/read">Read the intro</a>
+            <a href="/blog">Blog</a>
             <a href="/about">About</a>
             <a href="/teams">Teams</a>
           </nav>
